@@ -1,0 +1,45 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE / editor
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local output files
+processed_videos/
+downloads/
+*.part
+
+# Logs / temp
+*.log
+*.tmp
+*.temp
+
+# Optional local media files
+*.mp4
+*.mp3
+*.mkv
+*.avi
+*.mov
+*.webm
