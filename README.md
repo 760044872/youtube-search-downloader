@@ -1,104 +1,91 @@
-﻿# LangGraph MCP Workflow Agent
+# YouTube Search Downloader + Agent 项目
 
-A resume-ready Python Agent project that combines **LangChain**, **LangGraph**, and an existing **MCP tool system**. The repository keeps the original desktop YouTube downloader intact, and adds a new `agent_app/` layer that can discover MCP tools, bind them to an LLM, maintain multi-turn memory, and run a clean single-agent workflow.
+这是一个围绕 YouTube 搜索、预览、下载能力构建的综合项目。仓库里既保留了原本的桌面工具，也新增了基于 MCP、LangChain、LangGraph 的 Agent 能力，适合用来做本地工具、MCP 服务、命令行 Agent 和 Web Agent 演示。
 
-## Project Introduction
+## 项目简介
 
-This repository now has two independent tracks:
+这个仓库目前包含 4 条主要使用路径：
 
-- Existing desktop APP: `app.py` for YouTube search, preview, and download.
-- New Agent project: `agent_app/`, which uses LangChain + LangGraph on top of the existing MCP tools.
+1. 桌面应用
+   使用 `app.py` 提供图形界面，可搜索、预览、下载 YouTube 内容。
+2. MCP 工具服务
+   使用 `agent_tooling/` 将现有搜索和下载能力暴露为本地 MCP 工具。
+3. 主 Agent
+   使用 `agent_app/` 构建一个可多轮对话、可自动调用工具的 LangGraph Agent。
+4. 工作流示例
+   使用 `langgraph_agent/` 演示一个固定的搜索 -> 选择 -> 下载 -> 轮询 -> 汇总工作流。
 
-The Agent project does **not** rewrite the existing tool provider. Instead, it reuses the current `agent_tooling/server.py` MCP server and adds an Agent-side adapter, registry, memory, and graph layer.
+如果你只是想直接下载视频，优先用桌面应用。  
+如果你想把能力接入大模型 Agent，优先看 MCP 服务和 `agent_app/`。  
+如果你想展示工作流编排，而不是通用聊天 Agent，优先看 `langgraph_agent/`。
 
-## Project Highlights
+## 功能概览
 
-- Built a **single-agent workflow system** with LangGraph, using explicit graph nodes for context loading, LLM decision-making, tool execution, and final response synthesis.
-- Added a **LangChain MCP adapter layer** that converts existing MCP tools into LangChain-callable tools without rewriting the bottom tool provider.
-- Implemented a **tool registry + loader** so the Agent flow does not hardcode tool names and new tools can be added with minimal code changes.
-- Added **persistent multi-turn conversation memory** with clear boundaries, making the project easy to expand into RAG or longer-running agents later.
-- Kept the architecture modular, so the system can evolve from a single-agent tool caller into **RAG**, **workflow orchestration**, or **multi-agent collaboration**.
+- YouTube 搜索
+- 搜索结果展示
+- 视频预览
+- 音视频下载
+- 下载任务状态查询
+- MCP 工具暴露
+- LangGraph Agent 多轮对话
+- Streamlit Web 聊天界面
+- LangGraph 工作流编排示例
 
-## Resume-Style Project Description
-
-Designed and implemented a modular Python Agent system on top of an existing MCP tool platform, using **LangChain** for LLM/tool adaptation and **LangGraph** for stateful workflow orchestration. The project supports multi-turn memory, dynamic tool discovery, MCP tool reuse, and low-cost tool extensibility, and demonstrates how to evolve an existing desktop product into an Agent-ready architecture without rewriting underlying business services.
-
-## Architecture Overview
-
-### Layered Architecture
-
-1. Desktop / Tool Provider Layer
-- Existing `app.py` GUI remains unchanged.
-- Existing business services such as `search_service.py` and `downloader.py` remain unchanged.
-- Existing MCP provider remains in `agent_tooling/`.
-
-2. MCP Tool Layer
-- `agent_tooling/server.py` exposes tools via MCP.
-- Tools are registered with `@mcp_tool(...)` and auto-discovered from `agent_tooling/tools/`.
-
-3. Agent Adapter Layer
-- `agent_app/tools/adapters.py` connects to the MCP server through `langchain-mcp-adapters`.
-- `agent_app/tools/registry.py` turns remote MCP tools and optional local built-in tools into a unified registry.
-
-4. LLM + Workflow Layer
-- `agent_app/llm/llm_client.py` wraps the Alibaba Bailian-compatible model endpoint.
-- `agent_app/agent/graph.py` defines a LangGraph state machine.
-- `agent_app/agent/nodes.py` implements the actual graph node logic.
-
-5. Memory Layer
-- `agent_app/memory/memory_manager.py` stores and reloads conversation history per session.
-
-### Graph Flow (Textual)
-
-```mermaid
-graph TD
-    A[Load session memory and build prompt context] --> B[Call LLM with bound tools]
-    B -->|tool_calls present| C[Execute tools through ToolRegistry]
-    C --> B
-    B -->|no tool call or loop limit reached| D[Finalize response]
-    D --> E[Persist memory]
-```
-
-## Directory Structure
-
-Because the repository root already contains `app.py`, the new Agent package uses `agent_app/` instead of `app/` to avoid Python import conflicts.
+## 项目结构
 
 ```text
-agent_app/
-  main.py
-  agent/
-    graph.py
-    nodes.py
-    prompts.py
-    state.py
-  llm/
-    llm_client.py
-  tools/
-    adapters.py
-    base.py
-    registry.py
-    builtins/
-      runtime_info.py
-  memory/
-    memory_manager.py
-  config/
-    settings.py
-  utils/
-    logger.py
-
-agent_tooling/
-  server.py
-  decorators.py
-  registry.py
-  loader.py
-  tools/
-    youtube_tools.py
-    workflow_tools.py
+.
+├─ app.py                         # 桌面 GUI 入口
+├─ streamlit_agent_app.py         # Streamlit Agent 页面入口
+├─ downloader.py                  # 下载逻辑
+├─ search_service.py              # 搜索逻辑
+├─ preview_player.py              # 预览相关逻辑
+├─ start_windows.bat              # Windows 下快速启动桌面应用
+├─ requirements.txt               # 依赖列表
+├─ .env.example                   # 环境变量示例
+├─ adapters/                      # 站点适配层
+├─ agent_tooling/                 # MCP 工具服务
+├─ agent_app/                     # 主 Agent
+├─ langgraph_agent/               # LangGraph 工作流示例
+├─ skills/                        # 项目技能文件
+├─ logs/                          # 运行日志
+└─ .agent_memory/                 # Agent 会话记忆
 ```
 
-## Current MCP Tools Reused By The Agent
+## 架构说明
 
-The Agent does not hardcode these tools. It discovers them through MCP and registers them dynamically at startup.
+### 1. 桌面应用层
+
+- `app.py` 是原始桌面入口。
+- `search_service.py` 负责搜索。
+- `downloader.py` 负责下载。
+- `preview_player.py` 负责预览能力。
+
+### 2. MCP 工具层
+
+- `agent_tooling/server.py` 对外暴露 MCP Server。
+- `agent_tooling/tools/` 中定义了实际工具。
+- 现有业务能力没有被重写，而是通过 MCP 包装后复用。
+
+### 3. Agent 层
+
+- `agent_app/` 是主 Agent 实现。
+- 它会动态发现 MCP 工具，把工具绑定给模型，然后在 LangGraph 状态图中完成：
+  上下文准备 -> 模型决策 -> 工具调用 -> 最终回复 -> 记忆保存。
+
+### 4. Streamlit 页面层
+
+- `streamlit_agent_app.py` 复用了 `agent_app` 的运行链路。
+- 它提供一个浏览器聊天界面，方便演示 Agent 的调用过程和工具轨迹。
+
+### 5. 工作流层
+
+- `langgraph_agent/` 不是主聊天 Agent。
+- 它更像一个固定流程的工作流示例，适合展示 LangGraph 编排能力。
+
+## 当前可复用的 MCP 工具
+
+当前 Agent 会动态发现并注册以下工具：
 
 - `youtube_search`
 - `youtube_download`
@@ -106,182 +93,205 @@ The Agent does not hardcode these tools. It discovers them through MCP and regis
 - `youtube_list_tasks`
 - `run_video_workflow`
 
-## Environment Setup
+## 依赖安装
 
-Create a local `.env` file from `.env.example` and fill in your real values.
+建议先创建并激活虚拟环境，再安装依赖。
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+如果你需要下载 MP3，请确保系统已经安装并可直接访问 `ffmpeg`。
+
+## 环境变量配置
+
+先从示例文件复制一份本地配置：
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Important variables:
+常用配置项说明：
 
-- `BAILIAN_API_KEY`: your real API key
-- `BAILIAN_BASE_URL`: Alibaba Bailian OpenAI-compatible endpoint
-- `BAILIAN_MODEL`: model name, for example `qwen-plus`
-- `MCP_SERVER_MODULE`: defaults to `agent_tooling.server`
+- `SYSTEM_PROMPT_FILE`
+  Agent 使用的系统提示词文件路径。
+- `BAILIAN_API_KEY`
+  百炼兼容接口的 API Key。
+- `BAILIAN_BASE_URL`
+  百炼 OpenAI 兼容接口地址。
+- `BAILIAN_MODEL`
+  使用的模型名称，例如 `qwen-plus`。
+- `LLM_TEMPERATURE`
+  模型温度。
+- `LLM_TRUST_ENV`
+  是否信任系统代理环境变量。
+- `LLM_PROXY_URL`
+  LLM 请求使用的代理地址。
+- `MCP_SERVER_NAME`
+  MCP 服务名。
+- `MCP_SERVER_PYTHON`
+  启动 MCP 服务所用的 Python。
+- `MCP_SERVER_MODULE`
+  MCP 入口模块，默认是 `agent_tooling.server`。
+- `MCP_SERVER_CWD`
+  MCP 服务工作目录。
+- `YOUTUBE_PROXY_URL`
+  YouTube 搜索/下载使用的代理地址。
+- `YOUTUBE_COOKIES_BROWSER`
+  cookies 来源浏览器。
+- `MEMORY_DIR`
+  Agent 会话记忆目录。
+- `MEMORY_WINDOW`
+  Agent 读取历史消息窗口大小。
+- `MAX_AGENT_LOOPS`
+  单轮 Agent 最大循环次数。
 
-Security note: keep real API keys only in `.env`. Do not commit them into the repository.
+## 快速启动
 
-## Install Dependencies
+### 1. 启动桌面应用
 
 ```powershell
-pip install -r requirements.txt
+python app.py
 ```
 
-## How To Inject A Prompt
+或直接双击：
 
-The most convenient prompt injection method in this project is the **external prompt file**:
-
-- Default file: `agent_app/prompt_templates/system_prompt.txt`
-- Active path is controlled by `SYSTEM_PROMPT_FILE` in `.env`
-
-This means you can change the Agent's system prompt without editing Python code.
-
-### Edit the default prompt
-
-Open the file below and change the content directly:
-
-```text
-agent_app/prompt_templates/system_prompt.txt
+```powershell
+start_windows.bat
 ```
 
-### Point to a different prompt file
-
-In `.env`:
-
-```env
-SYSTEM_PROMPT_FILE=agent_app/prompt_templates/system_prompt.txt
-```
-
-You can replace it with any local text file path.
-
-### Important placeholder
-
-Keep this placeholder in the template:
-
-```text
-{tool_summaries}
-```
-
-At runtime, the Agent will automatically inject the current tool list into that location.
-
-## Run The Agent Project
-
-### 1. Start the MCP server manually (optional)
+### 2. 启动 MCP 服务
 
 ```powershell
 python -m agent_tooling.server
 ```
 
-The Agent can also launch the MCP server automatically through the MCP adapter, so this step is optional during local development.
-
-### 2. Run a single Agent turn
+兼容入口：
 
 ```powershell
-python -m agent_app.main --session-id demo --message "帮我搜索 Toyota Yaris Malaysia 并总结结果"
+python -m agent_tooling.mcp_server
 ```
 
-### 3. Run interactive multi-turn mode
+### 3. 命令行运行主 Agent
+
+单轮执行：
+
+```powershell
+python -m agent_app.main --session-id demo --message "帮我搜索特朗普的视频，先返回最相关的 5 条结果，不要下载。"
+```
+
+交互式多轮模式：
 
 ```powershell
 python -m agent_app.main --session-id demo
 ```
 
-### 4. Inspect discovered tools
+查看 Agent 当前发现的工具：
 
 ```powershell
 python -m agent_app.main --list-tools
 ```
 
-## How The Agent Works
+### 4. 启动 Streamlit Agent 页面
 
-1. The Agent reads the current user input.
-2. The memory manager loads recent turns for the current session.
-3. The LangChain LLM client binds all discovered tools from the tool registry.
-4. The LangGraph node asks the model whether it should answer directly or call a tool.
-5. If tool calls are returned, the registry executes them and converts the results into `ToolMessage`s.
-6. The workflow loops back to the model until it produces a final answer or reaches the loop limit.
-7. The final answer is saved into session memory for future turns.
-
-## How To Add A New Tool
-
-There are two low-cost extension paths.
-
-### Option A: add a new MCP tool (recommended for business capabilities)
-
-1. Add a new tool function in `agent_tooling/tools/` and decorate it with `@mcp_tool(...)`.
-2. Ensure the underlying service already exists or reuse an existing service layer.
-3. Restart the MCP server or rerun the agent.
-
-No changes are required in:
-- the LangGraph graph structure
-- the Agent prompt flow
-- the tool execution node
-
-The Agent-side registry will discover the new tool automatically through MCP.
-
-### Option B: add a new local built-in Agent tool
-
-1. Create a new file under `agent_app/tools/builtins/`.
-2. Export a `get_tools(settings)` function that returns one or more LangChain tools.
-3. Restart the Agent.
-
-Example pattern:
-
-```python
-from langchain_core.tools import StructuredTool
-
-def get_tools(settings):
-    def my_tool(input_text: str) -> dict:
-        return {"success": True, "text": input_text}
-
-    return [
-        StructuredTool.from_function(
-            func=my_tool,
-            name="my_tool",
-            description="Example local tool.",
-        )
-    ]
+```powershell
+streamlit run streamlit_agent_app.py
 ```
 
-Again, no LangGraph graph changes are required.
+注意：
 
-## Suggested Interview Talking Points
+- 不要用 `python streamlit_agent_app.py` 启动。
+- 如果直接用 `python` 跑，你会看到 `missing ScriptRunContext`、`Session state does not function when running a script without streamlit run` 这类警告。
+- 这是因为 Streamlit 页面必须通过 `streamlit run` 启动，才能正确建立页面上下文和会话状态。
 
-- Why MCP was used as a stable tool provider boundary.
-- Why LangChain was placed above MCP instead of replacing MCP.
-- Why LangGraph is better than a simple agent loop for explicit workflow control.
-- How tool registration and discovery avoid hardcoding tool names in the Agent.
-- How the memory layer is isolated so the system can later evolve into persistent memory, RAG, or long-running task execution.
+### 5. 运行 LangGraph 工作流示例
 
-## Future Extension Paths
+```powershell
+python -m langgraph_agent.runner --query "Taylor Swift live" --save-dir ".\downloads"
+```
 
-### Extend to RAG
+这个工作流会按固定步骤执行：
 
-You can add a retrieval layer without changing the current graph structure much:
-- add a retriever adapter under `agent_app/tools/` or `agent_app/retrieval/`
-- add retrieval as a tool or as a new graph node
-- keep the LLM and memory boundaries unchanged
+1. 搜索 YouTube
+2. 选择结果
+3. 创建下载任务
+4. 轮询任务状态
+5. 输出最终报告
 
-### Extend to Multi-Agent
+## 主 Agent 是怎么工作的
 
-You can split the current single agent into specialized roles later:
-- planner agent
-- tool executor agent
-- reporting agent
+`agent_app/` 是这个项目的主 Agent 实现。
 
-The current MCP registry already gives you a shared tool boundary for multi-agent scenarios.
+它的基本执行流程是：
 
-### Extend to Richer Workflows
+1. 读取用户输入
+2. 加载当前会话历史消息
+3. 构造系统提示词
+4. 动态发现并绑定 MCP 工具
+5. 调用模型做决策
+6. 如果模型返回工具调用，则执行工具
+7. 把工具结果回填给模型继续推理
+8. 得到最终回复后保存会话记忆
 
-LangGraph makes it straightforward to add:
-- approval checkpoints
-- retry branches
-- workflow-specific nodes
-- parallel branches
-- task persistence and resumability
+这个主 Agent 的核心是 LangGraph 状态图，不是传统的 `LLMChain`。
 
-## Notes On Bailian Integration
+## LCEL 和 LangGraph 在这个项目里的位置
 
-The current LLM layer is intentionally isolated in `agent_app/llm/llm_client.py`. If Alibaba Bailian's official LangChain integration or SDK shape changes, you only need to replace this wrapper instead of rewriting the whole Agent stack.
+- 主 Agent 主要使用 LangGraph 管理状态和工具循环。
+- 仓库里也有局部 LCEL 用法，例如 `langgraph_agent` 中用 `prompt | model` 的方式做结果选择。
+- 所以这个项目不是“全项目都用 LCEL”，而是“主链路以 LangGraph 为主，局部节点使用 LCEL”。
+
+## 网络与代理说明
+
+如果你的网络环境无法直接访问 YouTube，搜索、预览和下载都可能失败。
+
+可用方式包括：
+
+- 在桌面应用界面里填写代理地址
+- 在 `.env` 中配置 `YOUTUBE_PROXY_URL`
+- 为 LLM 单独配置 `LLM_PROXY_URL`
+
+常见代理示例：
+
+- `http://127.0.0.1:7890`
+- `socks5://127.0.0.1:1080`
+
+## 二次开发说明
+
+### 新增 MCP 工具
+
+推荐方式是在 `agent_tooling/tools/` 下新增工具模块，并使用已有装饰器注册。
+
+通常步骤：
+
+1. 在 `agent_tooling/tools/` 下新增工具函数
+2. 使用 `@mcp_tool(...)` 装饰
+3. 确保底层业务逻辑可复用
+4. 重启 MCP 服务或重新启动 Agent
+
+这样做通常不需要修改：
+
+- LangGraph 图结构
+- Agent 主循环
+- Streamlit 页面入口
+
+### 新增 Agent 本地工具
+
+也可以在 `agent_app/tools/builtins/` 下新增本地工具，再由工具注册层统一暴露给 Agent。
+
+## 适合展示的项目亮点
+
+- 在不重写原桌面业务逻辑的前提下，引入 MCP 工具层
+- 在现有工具体系之上接入 LangChain 和 LangGraph
+- 支持工具动态发现，而不是手写硬编码工具列表
+- 支持多轮会话记忆
+- 同时提供桌面应用、命令行 Agent、Web Agent、工作流示例四种入口
+
+## 声明
+
+- 仅用于学习、研究和本地演示。
+- 请遵守目标平台的服务条款、robots 规则和当地法律法规。
+- 不建议对受版权保护内容进行未授权下载、传播或商用。
+- 优先使用公开、合法、授权的数据来源和接口。
