@@ -40,8 +40,10 @@ class Settings:
     log_level: str
     console_log_level: str
     log_dir: Path
+    enable_default_middlewares: bool
+    middleware_factory_paths: tuple[str, ...]
 
-    def to_safe_dict(self) -> dict[str, str | int | float | bool]:
+    def to_safe_dict(self) -> dict[str, str | int | float | bool | list[str]]:
         return {
             'project_root': str(self.project_root),
             'system_prompt_file': str(self.system_prompt_file),
@@ -63,6 +65,8 @@ class Settings:
             'log_level': self.log_level,
             'console_log_level': self.console_log_level,
             'log_dir': str(self.log_dir),
+            'enable_default_middlewares': self.enable_default_middlewares,
+            'middleware_factory_paths': list(self.middleware_factory_paths),
         }
 
 
@@ -99,7 +103,10 @@ def get_settings() -> Settings:
         log_level=os.getenv('LOG_LEVEL', 'INFO').strip().upper() or 'INFO',
         console_log_level=os.getenv('CONSOLE_LOG_LEVEL', 'ERROR').strip().upper() or 'ERROR',
         log_dir=log_dir,
+        enable_default_middlewares=_parse_bool_env(os.getenv('ENABLE_DEFAULT_MIDDLEWARES'), default=True),
+        middleware_factory_paths=_parse_csv_env(os.getenv('AGENT_MIDDLEWARE_FACTORIES')),
     )
+
 
 
 def _resolve_path(raw: str, base: Path) -> Path:
@@ -108,6 +115,7 @@ def _resolve_path(raw: str, base: Path) -> Path:
     if not candidate.is_absolute():
         candidate = (base / candidate).resolve()
     return candidate
+
 
 
 def _parse_bool_env(raw: str | None, *, default: bool) -> bool:
@@ -119,3 +127,10 @@ def _parse_bool_env(raw: str | None, *, default: bool) -> bool:
     if value in {'0', 'false', 'no', 'off'}:
         return False
     return default
+
+
+
+def _parse_csv_env(raw: str | None) -> tuple[str, ...]:
+    if not raw:
+        return ()
+    return tuple(item.strip() for item in raw.split(',') if item.strip())

@@ -12,9 +12,11 @@ from agent_app.agent.graph import build_agent_graph
 from agent_app.agent.state import build_initial_state
 from agent_app.config.settings import Settings, get_settings
 from agent_app.llm.llm_client import BailianLLMClient
+from agent_app.middleware import AgentRunContext, MiddlewareManager, build_middleware_manager
 from agent_app.memory.memory_manager import MemoryManager
 from agent_app.tools.registry import ToolRegistry
 from agent_app.utils.logger import get_logger, setup_logging
+
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -26,9 +28,10 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-async def create_runtime(settings: Settings) -> tuple[ToolRegistry, MemoryManager, BailianLLMClient, Any]:
+async def create_runtime(settings: Settings) -> tuple[ToolRegistry, MemoryManager, BailianLLMClient, MiddlewareManager, Any]:
     logger = get_logger(__name__)
-    tool_registry = ToolRegistry(settings, logger=logger)
+    middleware_manager = build_middleware_manager(settings, get_logger('agent_app.middleware'))
+    tool_registry = ToolRegistry(settings, logger=logger, middleware_manager=middleware_manager)
     await tool_registry.initialize()
     memory_manager = MemoryManager(settings.memory_dir, settings.memory_window, logger=logger)
     llm_client = BailianLLMClient(settings, logger=logger)
@@ -37,16 +40,43 @@ async def create_runtime(settings: Settings) -> tuple[ToolRegistry, MemoryManage
         tool_registry=tool_registry,
         memory_manager=memory_manager,
         llm_client=llm_client,
+        middleware_manager=middleware_manager,
         logger=logger,
     )
-    return tool_registry, memory_manager, llm_client, graph
+    return tool_registry, memory_manager, llm_client, middleware_manager, graph
 
 
-async def run_turn(graph: Any, session_id: str, user_input: str) -> dict[str, Any]:
-    state = build_initial_state(session_id=session_id, user_input=user_input)
-    result = await graph.ainvoke(state)
-    result['trace'] = _extract_turn_trace(result, user_input)
-    return result
+async def run_turn(
+    graph: Any,
+    session_id: str,
+    user_input: str,
+    middleware_manager: MiddlewareManager | None = None,
+) -> dict[str, Any]:
+    manager = middleware_manager or MiddlewareManager()
+    initial_state = build_initial_state(session_id=session_id, user_input=user_input)
+    context = AgentRunContext(
+        session_id=session_id,
+        user_input=user_input,
+        initial_state=dict(initial_state),
+    )
+
+    await manager.run_before_agent(context)
+
+    state = dict(context.initial_state)
+    state['session_id'] = context.session_id
+    state['user_input'] = context.user_input
+
+    try:
+        result = await graph.ainvoke(state)
+        result['trace'] = _extract_turn_trace(result, context.user_input)
+        context.result = result
+    except Exception as exc:
+        context.error = exc
+        await manager.run_after_agent(context)
+        raise
+
+    await manager.run_after_agent(context)
+    return context.result
 
 
 async def main_async(args: argparse.Namespace) -> int:
@@ -60,7 +90,7 @@ async def main_async(args: argparse.Namespace) -> int:
 
     llm_client: BailianLLMClient | None = None
     try:
-        tool_registry, _memory_manager, llm_client, graph = await create_runtime(settings)
+        tool_registry, _memory_manager, llm_client, middleware_manager, graph = await create_runtime(settings)
 
         if args.list_tools:
             print(json.dumps(tool_registry.export_metadata(), ensure_ascii=False, indent=2))
@@ -68,7 +98,7 @@ async def main_async(args: argparse.Namespace) -> int:
 
         if args.message:
             try:
-                result = await run_turn(graph, args.session_id, args.message)
+                result = await run_turn(graph, args.session_id, args.message, middleware_manager)
                 print(result.get('final_response', ''))
                 return 0
             except Exception as exc:
@@ -95,7 +125,7 @@ async def main_async(args: argparse.Namespace) -> int:
                 return 0
 
             try:
-                result = await run_turn(graph, session_id, user_input)
+                result = await run_turn(graph, session_id, user_input, middleware_manager)
                 print(f"Agent> {result.get('final_response', '')}\n")
             except Exception as exc:
                 logger.error('Agent turn failed: %s', exc)

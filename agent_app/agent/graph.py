@@ -9,8 +9,10 @@ from agent_app.agent.nodes import AgentNodes
 from agent_app.agent.state import AgentState
 from agent_app.config.settings import Settings
 from agent_app.llm.llm_client import BailianLLMClient
+from agent_app.middleware import MiddlewareManager
 from agent_app.memory.memory_manager import MemoryManager
 from agent_app.tools.registry import ToolRegistry
+
 
 
 def build_agent_graph(
@@ -19,6 +21,7 @@ def build_agent_graph(
     tool_registry: ToolRegistry,
     memory_manager: MemoryManager,
     llm_client: BailianLLMClient,
+    middleware_manager: MiddlewareManager | None = None,
     logger: logging.Logger | None = None,
 ) -> Any:
     nodes = AgentNodes(
@@ -26,6 +29,7 @@ def build_agent_graph(
         tool_registry=tool_registry,
         memory_manager=memory_manager,
         llm_client=llm_client,
+        middleware_manager=middleware_manager,
         logger=logger,
     )
 

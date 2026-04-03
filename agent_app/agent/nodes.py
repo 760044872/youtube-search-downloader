@@ -10,6 +10,7 @@ from agent_app.agent.prompts import build_system_prompt
 from agent_app.agent.state import AgentState
 from agent_app.config.settings import Settings
 from agent_app.llm.llm_client import BailianLLMClient
+from agent_app.middleware import MiddlewareManager, ModelCallContext
 from agent_app.memory.memory_manager import MemoryManager
 from agent_app.tools.registry import ToolRegistry
 
@@ -22,12 +23,14 @@ class AgentNodes:
         tool_registry: ToolRegistry,
         memory_manager: MemoryManager,
         llm_client: BailianLLMClient,
+        middleware_manager: MiddlewareManager | None = None,
         logger: logging.Logger | None = None,
     ) -> None:
         self.settings = settings
         self.tool_registry = tool_registry
         self.memory_manager = memory_manager
         self.llm_client = llm_client
+        self.middleware_manager = middleware_manager or MiddlewareManager()
         self.logger = logger or logging.getLogger(__name__)
 
     async def prepare_context(self, state: AgentState) -> dict[str, Any]:
@@ -47,12 +50,29 @@ class AgentNodes:
         }
 
     async def call_model(self, state: AgentState) -> dict[str, Any]:
+        model_context = ModelCallContext(
+            session_id=str(state.get('session_id', '')),
+            step_count=int(state.get('step_count', 0)),
+            messages=list(state.get('messages', [])),
+            metadata={
+                'tool_names': [tool.name for tool in self.tool_registry.list_tools()],
+            },
+        )
+        await self.middleware_manager.run_before_model(model_context)
+
         try:
-            model = self.llm_client.get_chat_model().bind_tools(self.tool_registry.get_langchain_tools())
-            response = await model.ainvoke(state['messages'])
-            self.logger.info('Model responded with %s tool call(s).', len(getattr(response, 'tool_calls', []) or []))
+            async def _invoke_model() -> AIMessage:
+                model = self.llm_client.get_chat_model().bind_tools(self.tool_registry.get_langchain_tools())
+                response = await model.ainvoke(model_context.messages)
+                model_context.response = response
+                return response
+
+            response = await self.middleware_manager.wrap_model_call(model_context, _invoke_model)
+            model_context.response = response
+            await self.middleware_manager.run_after_model(model_context)
+            self.logger.info('Model responded with %s tool call(s).', len(getattr(model_context.response, 'tool_calls', []) or []))
             return {
-                'messages': [response],
+                'messages': [model_context.response],
                 'step_count': int(state.get('step_count', 0)) + 1,
                 'error': '',
             }
@@ -60,8 +80,11 @@ class AgentNodes:
             self.logger.error('Model invocation failed: %s', exc)
             user_message = self._build_llm_error_message(exc)
             fallback_message = AIMessage(content=user_message)
+            model_context.error = exc
+            model_context.response = fallback_message
+            await self.middleware_manager.run_after_model(model_context)
             return {
-                'messages': [fallback_message],
+                'messages': [model_context.response],
                 'error': user_message,
                 'step_count': int(state.get('step_count', 0)) + 1,
             }
@@ -77,7 +100,11 @@ class AgentNodes:
             tool_args = tool_call.get('args') or {}
             self.logger.info('Executing tool=%s with args=%s', tool_name, tool_args)
             try:
-                result = await self.tool_registry.invoke_tool_call(tool_call)
+                result = await self.tool_registry.invoke_tool_call(
+                    tool_call,
+                    session_id=str(state.get('session_id', '')),
+                    step_count=int(state.get('step_count', 0)),
+                )
             except Exception as exc:
                 self.logger.warning('Tool execution failed for %s: %s', tool_name, exc)
                 result = {

@@ -19,6 +19,7 @@ st.set_page_config(
 )
 
 
+
 def ensure_state() -> None:
     if 'session_id' not in st.session_state:
         st.session_state.session_id = f"web-{uuid.uuid4().hex[:8]}"
@@ -34,9 +35,9 @@ def ensure_state() -> None:
 async def run_agent_turn(session_id: str, prompt: str) -> dict[str, Any]:
     settings = get_settings()
     setup_logging(settings.log_level, settings.log_dir, settings.console_log_level)
-    _tool_registry, _memory_manager, llm_client, graph = await create_runtime(settings)
+    _tool_registry, _memory_manager, llm_client, middleware_manager, graph = await create_runtime(settings)
     try:
-        return await run_turn(graph, session_id, prompt)
+        return await run_turn(graph, session_id, prompt, middleware_manager)
     finally:
         await llm_client.aclose()
 
