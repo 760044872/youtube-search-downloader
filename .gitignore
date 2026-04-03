@@ -43,3 +43,9 @@ downloads/
 *.avi
 *.mov
 *.webm
+
+.env
+.agent_memory/
+
+.env
+.agent_memory/

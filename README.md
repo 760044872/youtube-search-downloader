@@ -1,290 +1,287 @@
-# YouTube Search Downloader + Video Tools
+﻿# LangGraph MCP Workflow Agent
 
-一个基于 Python 的本地 Windows 桌面项目，当前包含两个独立入口：
+A resume-ready Python Agent project that combines **LangChain**, **LangGraph**, and an existing **MCP tool system**. The repository keeps the original desktop YouTube downloader intact, and adds a new `agent_app/` layer that can discover MCP tools, bind them to an LLM, maintain multi-turn memory, and run a clean single-agent workflow.
 
-- `APP`：YouTube 搜索、预览、下载
-- `APP2`：本地视频后处理工具
+## Project Introduction
 
-此外，项目还提供了一层可供 Agent 调用的 `MCP tools`，用于把现有搜索、下载和视频处理能力标准化暴露出去。
+This repository now has two independent tracks:
 
-## 项目组成
+- Existing desktop APP: `app.py` for YouTube search, preview, and download.
+- New Agent project: `agent_app/`, which uses LangChain + LangGraph on top of the existing MCP tools.
 
-### APP：YouTube 搜索与下载
+The Agent project does **not** rewrite the existing tool provider. Instead, it reuses the current `agent_tooling/server.py` MCP server and adds an Agent-side adapter, registry, memory, and graph layer.
 
-入口文件：
+## Project Highlights
 
-```text
-app.py
+- Built a **single-agent workflow system** with LangGraph, using explicit graph nodes for context loading, LLM decision-making, tool execution, and final response synthesis.
+- Added a **LangChain MCP adapter layer** that converts existing MCP tools into LangChain-callable tools without rewriting the bottom tool provider.
+- Implemented a **tool registry + loader** so the Agent flow does not hardcode tool names and new tools can be added with minimal code changes.
+- Added **persistent multi-turn conversation memory** with clear boundaries, making the project easy to expand into RAG or longer-running agents later.
+- Kept the architecture modular, so the system can evolve from a single-agent tool caller into **RAG**, **workflow orchestration**, or **multi-agent collaboration**.
+
+## Resume-Style Project Description
+
+Designed and implemented a modular Python Agent system on top of an existing MCP tool platform, using **LangChain** for LLM/tool adaptation and **LangGraph** for stateful workflow orchestration. The project supports multi-turn memory, dynamic tool discovery, MCP tool reuse, and low-cost tool extensibility, and demonstrates how to evolve an existing desktop product into an Agent-ready architecture without rewriting underlying business services.
+
+## Architecture Overview
+
+### Layered Architecture
+
+1. Desktop / Tool Provider Layer
+- Existing `app.py` GUI remains unchanged.
+- Existing business services such as `search_service.py` and `downloader.py` remain unchanged.
+- Existing MCP provider remains in `agent_tooling/`.
+
+2. MCP Tool Layer
+- `agent_tooling/server.py` exposes tools via MCP.
+- Tools are registered with `@mcp_tool(...)` and auto-discovered from `agent_tooling/tools/`.
+
+3. Agent Adapter Layer
+- `agent_app/tools/adapters.py` connects to the MCP server through `langchain-mcp-adapters`.
+- `agent_app/tools/registry.py` turns remote MCP tools and optional local built-in tools into a unified registry.
+
+4. LLM + Workflow Layer
+- `agent_app/llm/llm_client.py` wraps the Alibaba Bailian-compatible model endpoint.
+- `agent_app/agent/graph.py` defines a LangGraph state machine.
+- `agent_app/agent/nodes.py` implements the actual graph node logic.
+
+5. Memory Layer
+- `agent_app/memory/memory_manager.py` stores and reloads conversation history per session.
+
+### Graph Flow (Textual)
+
+```mermaid
+graph TD
+    A[Load session memory and build prompt context] --> B[Call LLM with bound tools]
+    B -->|tool_calls present| C[Execute tools through ToolRegistry]
+    C --> B
+    B -->|no tool call or loop limit reached| D[Finalize response]
+    D --> E[Persist memory]
 ```
 
-主要功能：
+## Directory Structure
 
-- 根据关键词抓取 YouTube 搜索结果
-- 展示标题、链接、频道、发布时间、时长、缩略图等信息
-- 支持预览、打开原视频、通过 `yt-dlp` 下载
-- 下载任务支持队列、状态、进度和错误信息展示
-
-### APP2：本地视频处理工具
-
-入口文件：
+Because the repository root already contains `app.py`, the new Agent package uses `agent_app/` instead of `app/` to avoid Python import conflicts.
 
 ```text
-app2_video_tools.py
-```
-
-主要功能：
-
-- 视频裁剪
-- 指定矩形区域模糊
-- 视频元信息查看
-
-APP2 不影响 APP 的现有界面和交互，二者是独立桌面入口。
-
-### Agent Tooling / MCP
-
-入口模块：
-
-```text
-agent_tooling/server.py
-```
-
-当前 MCP 层已经重构为：
-
-- 装饰器注册：`@mcp_tool(...)`
-- 工具注册中心：`ToolRegistry`
-- 自动发现：自动加载 `agent_tooling/tools/` 下的模块
-- 通用 MCP Server：不需要为每个新 tool 手写 `if/elif` 暴露逻辑
-
-## 当前目录结构
-
-```text
-app.py
-app2_video_tools.py
-search_service.py
-downloader.py
-preview_player.py
-requirements.txt
-start_windows.bat
-
-adapters/
-  __init__.py
-  base.py
-  registry.py
-  youtube.py
-
-video_tools/
-  __init__.py
-  service.py
+agent_app/
+  main.py
+  agent/
+    graph.py
+    nodes.py
+    prompts.py
+    state.py
+  llm/
+    llm_client.py
+  tools/
+    adapters.py
+    base.py
+    registry.py
+    builtins/
+      runtime_info.py
+  memory/
+    memory_manager.py
+  config/
+    settings.py
+  utils/
+    logger.py
 
 agent_tooling/
-  __init__.py
-  base.py
-  decorators.py
-  loader.py
-  mcp_server.py
-  README.md
-  registry.py
-  runtime.py
-  schemas.py
   server.py
-  task_store.py
-  tool_service.py
+  decorators.py
+  registry.py
+  loader.py
   tools/
-    __init__.py
     youtube_tools.py
-    video_processing_tools.py
-
-skills/
-  youtube-agent-skill/
-    SKILL.md
+    workflow_tools.py
 ```
 
-## 当前支持的能力
+## Current MCP Tools Reused By The Agent
 
-### 搜索与下载
+The Agent does not hardcode these tools. It discovers them through MCP and registers them dynamically at startup.
 
 - `youtube_search`
 - `youtube_download`
 - `youtube_get_task`
 - `youtube_list_tasks`
+- `run_video_workflow`
 
-### 本地视频处理
+## Environment Setup
 
-- `clip_video`
-- `blur_video_region`
-- `get_video_metadata`
+Create a local `.env` file from `.env.example` and fill in your real values.
 
-## 环境要求
+```powershell
+Copy-Item .env.example .env
+```
 
-- Python 3.10+
-- Windows 本地运行
-- `ffmpeg` / `ffprobe`
+Important variables:
 
-### Python 依赖安装
+- `BAILIAN_API_KEY`: your real API key
+- `BAILIAN_BASE_URL`: Alibaba Bailian OpenAI-compatible endpoint
+- `BAILIAN_MODEL`: model name, for example `qwen-plus`
+- `MCP_SERVER_MODULE`: defaults to `agent_tooling.server`
+
+Security note: keep real API keys only in `.env`. Do not commit them into the repository.
+
+## Install Dependencies
 
 ```powershell
 pip install -r requirements.txt
 ```
 
-当前依赖：
+## How To Inject A Prompt
 
-- `requests`
-- `yt-dlp`
-- `Pillow`
-- `pywebview`
+The most convenient prompt injection method in this project is the **external prompt file**:
 
-### ffmpeg 检查
+- Default file: `agent_app/prompt_templates/system_prompt.txt`
+- Active path is controlled by `SYSTEM_PROMPT_FILE` in `.env`
 
-如果要使用 APP2 的视频处理能力，系统需要能找到：
+This means you can change the Agent's system prompt without editing Python code.
 
-- `ffmpeg`
-- `ffprobe`
+### Edit the default prompt
 
-你可以在终端中检查：
+Open the file below and change the content directly:
 
-```powershell
-ffmpeg -version
-ffprobe -version
+```text
+agent_app/prompt_templates/system_prompt.txt
 ```
 
-如果命令无法识别，请先安装 ffmpeg 并加入系统 `PATH`。
+### Point to a different prompt file
 
-## 运行方式
+In `.env`:
 
-### 运行 APP
-
-```powershell
-python app.py
+```env
+SYSTEM_PROMPT_FILE=agent_app/prompt_templates/system_prompt.txt
 ```
 
-### 运行 APP2
+You can replace it with any local text file path.
 
-```powershell
-python app2_video_tools.py
+### Important placeholder
+
+Keep this placeholder in the template:
+
+```text
+{tool_summaries}
 ```
 
-### 运行 MCP Server
+At runtime, the Agent will automatically inject the current tool list into that location.
 
-推荐入口：
+## Run The Agent Project
+
+### 1. Start the MCP server manually (optional)
 
 ```powershell
 python -m agent_tooling.server
 ```
 
-兼容旧入口：
+The Agent can also launch the MCP server automatically through the MCP adapter, so this step is optional during local development.
+
+### 2. Run a single Agent turn
 
 ```powershell
-python -m agent_tooling.mcp_server
+python -m agent_app.main --session-id demo --message "帮我搜索 Toyota Yaris Malaysia 并总结结果"
 ```
 
-## APP 的设计说明
+### 3. Run interactive multi-turn mode
 
-- 通过 `search_service.py` 统一处理搜索入口
-- 通过 `adapters/youtube.py` 负责 YouTube 搜索解析
-- 通过 `downloader.py` 封装 `yt-dlp`
-- 通过 `preview_player.py` 处理预览窗口和降级逻辑
-
-当前自动识别的站点仅支持：
-
-- `YouTube`
-
-例如：
-
-- `https://www.youtube.com/results`
-- `https://www.youtube.com/`
-- `https://youtu.be/...`
-
-## APP2 的设计说明
-
-APP2 复用底层：
-
-```text
-video_tools/service.py
+```powershell
+python -m agent_app.main --session-id demo
 ```
 
-底层方法包括：
+### 4. Inspect discovered tools
 
-- `clip_video(...)`
-- `blur_video_region(...)`
-- `get_video_metadata(...)`
-
-APP2 只负责 GUI 输入、状态展示和结果反馈，不重写 ffmpeg 处理逻辑。
-
-默认输出目录：
-
-```text
-processed_videos/
+```powershell
+python -m agent_app.main --list-tools
 ```
 
-输出文件会自动避免覆盖原文件。
+## How The Agent Works
 
-## MCP / Agent 架构说明
+1. The Agent reads the current user input.
+2. The memory manager loads recent turns for the current session.
+3. The LangChain LLM client binds all discovered tools from the tool registry.
+4. The LangGraph node asks the model whether it should answer directly or call a tool.
+5. If tool calls are returned, the registry executes them and converts the results into `ToolMessage`s.
+6. The workflow loops back to the model until it produces a final answer or reaches the loop limit.
+7. The final answer is saved into session memory for future turns.
 
-当前 `agent_tooling` 的工作方式是：
+## How To Add A New Tool
 
-1. `tools/*.py` 中定义工具函数
-2. 每个函数使用 `@mcp_tool(...)` 声明元信息
-3. `decorators.py` 自动把函数注册到 `registry.py`
-4. `loader.py` 在 server 启动时自动导入 `tools/` 下的模块
-5. `server.py` 从注册中心读取所有工具并统一暴露给 MCP 客户端
+There are two low-cost extension paths.
 
-这意味着以后新增一个工具时，通常只需要：
+### Option A: add a new MCP tool (recommended for business capabilities)
 
-1. 在 `agent_tooling/tools/` 下新增函数
-2. 给函数加上 `@mcp_tool(...)`
-3. 复用现有 service 层
+1. Add a new tool function in `agent_tooling/tools/` and decorate it with `@mcp_tool(...)`.
+2. Ensure the underlying service already exists or reuse an existing service layer.
+3. Restart the MCP server or rerun the agent.
 
-不需要再改 Server 主体分发逻辑。
+No changes are required in:
+- the LangGraph graph structure
+- the Agent prompt flow
+- the tool execution node
 
-## MCP 客户端配置示例
+The Agent-side registry will discover the new tool automatically through MCP.
 
-```json
-{
-  "mcpServers": {
-    "youtube_search_downloader": {
-      "command": "E:\\Youtube_spider2\\.venv\\Scripts\\python.exe",
-      "args": [
-        "-m",
-        "agent_tooling.server"
-      ],
-      "cwd": "E:\\Youtube_spider2"
-    }
-  }
-}
+### Option B: add a new local built-in Agent tool
+
+1. Create a new file under `agent_app/tools/builtins/`.
+2. Export a `get_tools(settings)` function that returns one or more LangChain tools.
+3. Restart the Agent.
+
+Example pattern:
+
+```python
+from langchain_core.tools import StructuredTool
+
+def get_tools(settings):
+    def my_tool(input_text: str) -> dict:
+        return {"success": True, "text": input_text}
+
+    return [
+        StructuredTool.from_function(
+            func=my_tool,
+            name="my_tool",
+            description="Example local tool.",
+        )
+    ]
 ```
 
-## Skill
+Again, no LangGraph graph changes are required.
 
-Skill 文件位置：
+## Suggested Interview Talking Points
 
-```text
-skills/youtube-agent-skill/SKILL.md
-```
+- Why MCP was used as a stable tool provider boundary.
+- Why LangChain was placed above MCP instead of replacing MCP.
+- Why LangGraph is better than a simple agent loop for explicit workflow control.
+- How tool registration and discovery avoid hardcoding tool names in the Agent.
+- How the memory layer is isolated so the system can later evolve into persistent memory, RAG, or long-running task execution.
 
-它负责描述 Agent 如何使用这些工具，例如：
+## Future Extension Paths
 
-- 先搜索再下载
-- 查询任务状态
-- 失败时如何提示用户
+### Extend to RAG
 
-## 说明
+You can add a retrieval layer without changing the current graph structure much:
+- add a retriever adapter under `agent_app/tools/` or `agent_app/retrieval/`
+- add retrieval as a tool or as a new graph node
+- keep the LLM and memory boundaries unchanged
 
-- 本项目不实现去水印功能
-- 模糊功能仅用于用户指定区域的遮挡处理
-- 视频处理功能仅应用于用户自己拥有或有权处理的本地视频
-- 下载 MP3 时，请确保系统已安装 `ffmpeg`
+### Extend to Multi-Agent
 
-## Git 建议
+You can split the current single agent into specialized roles later:
+- planner agent
+- tool executor agent
+- reporting agent
 
-项目已经适合上传到 GitHub，建议忽略以下内容：
+The current MCP registry already gives you a shared tool boundary for multi-agent scenarios.
 
-- `.venv/`
-- `__pycache__/`
-- `processed_videos/`
-- 本地测试产生的视频文件
+### Extend to Richer Workflows
 
-对应忽略规则已写入：
+LangGraph makes it straightforward to add:
+- approval checkpoints
+- retry branches
+- workflow-specific nodes
+- parallel branches
+- task persistence and resumability
 
-```text
-.gitignore
-```
+## Notes On Bailian Integration
+
+The current LLM layer is intentionally isolated in `agent_app/llm/llm_client.py`. If Alibaba Bailian's official LangChain integration or SDK shape changes, you only need to replace this wrapper instead of rewriting the whole Agent stack.

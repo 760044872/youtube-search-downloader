@@ -14,7 +14,6 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from downloader import DownloadRequest, DownloadWorker  # noqa: E402
 from search_service import search_by_url  # noqa: E402
-from video_tools.service import VideoToolService  # noqa: E402
 
 from .task_store import TaskStore  # noqa: E402
 
@@ -30,7 +29,6 @@ class ToolService:
     def __init__(self, task_store: TaskStore | None = None) -> None:
         self.task_store = task_store or TaskStore()
         self.download_worker = DownloadWorker()
-        self.video_tool_service = VideoToolService()
 
     def youtube_search(
         self,
@@ -75,7 +73,7 @@ class ToolService:
         *,
         url: str,
         save_dir: str,
-        format_choice: str = "视频 MP4",
+        format_choice: str = "?? MP4",
         proxy_url: str = "",
         cookies_browser: str = "",
         title: str = "",
@@ -87,7 +85,7 @@ class ToolService:
         if not normalized_save_dir:
             raise ValueError("save_dir is required")
 
-        normalized_format = format_choice if format_choice in {"视频 MP4", "仅音频 MP3"} else "视频 MP4"
+        normalized_format = format_choice if format_choice in {"?? MP4", "??? MP3"} else "?? MP4"
         normalized_cookies_browser = self._normalize_cookies_browser(cookies_browser)
         normalized_title = (title or "").strip() or normalized_url
         task_id = uuid.uuid4().hex
@@ -134,51 +132,6 @@ class ToolService:
             "tasks": [record.to_dict() for record in tasks],
         }
 
-    def clip_video(
-        self,
-        *,
-        input_path: str,
-        output_path: str,
-        start_time: str | int | float,
-        end_time: str | int | float | None = None,
-        duration: str | int | float | None = None,
-    ) -> dict[str, Any]:
-        return self.video_tool_service.clip_video(
-            input_path=input_path,
-            output_path=output_path,
-            start_time=start_time,
-            end_time=end_time,
-            duration=duration,
-        )
-
-    def blur_video_region(
-        self,
-        *,
-        input_path: str,
-        output_path: str,
-        x: int,
-        y: int,
-        width: int,
-        height: int,
-        start_time: str | int | float | None = None,
-        end_time: str | int | float | None = None,
-        blur_strength: int | float | None = None,
-    ) -> dict[str, Any]:
-        return self.video_tool_service.blur_video_region(
-            input_path=input_path,
-            output_path=output_path,
-            x=x,
-            y=y,
-            width=width,
-            height=height,
-            start_time=start_time,
-            end_time=end_time,
-            blur_strength=blur_strength,
-        )
-
-    def get_video_metadata(self, *, input_path: str) -> dict[str, Any]:
-        return self.video_tool_service.get_video_metadata(input_path=input_path)
-
     def _download_callback(
         self,
         task_id: str,
@@ -202,23 +155,23 @@ class ToolService:
         state_text = (raw_state or "").lower()
         detail_text = (detail or "").lower()
 
-        if "fail" in state_text or "error" in state_text or "失败" in raw_state or "error" in detail_text:
+        if "fail" in state_text or "error" in state_text or "??" in raw_state or "error" in detail_text:
             return "failed"
         if progress == "100%" and not detail:
             return "completed"
-        if "完成" in raw_state:
+        if "??" in raw_state:
             return "completed"
-        if "处理" in raw_state:
+        if "??" in raw_state:
             return "processing"
-        if "下载" in raw_state or progress:
+        if "??" in raw_state or progress:
             return "downloading"
-        if "准备" in raw_state:
+        if "??" in raw_state:
             return "preparing"
         return state_text or "running"
 
     def _normalize_cookies_browser(self, value: str) -> str:
         normalized = (value or "").strip().lower()
-        if normalized in {"", "none", "不使用"}:
+        if normalized in {"", "none", "???"}:
             return ""
         if normalized not in SUPPORTED_COOKIES_BROWSERS:
             raise ValueError(f"Unsupported cookies_browser: {value}")
