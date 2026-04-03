@@ -1,10 +1,10 @@
-# YouTube Search Downloader + Agent 项目
+# YouTube MCP Agent
 
 这是一个围绕 YouTube 搜索、预览、下载能力构建的综合项目。仓库里既保留了原本的桌面工具，也新增了基于 MCP、LangChain、LangGraph 的 Agent 能力，适合用来做本地工具、MCP 服务、命令行 Agent 和 Web Agent 演示。
 
 ## 项目简介
 
-这个仓库目前包含 4 条主要使用路径：
+该项目目前包含 4 条主要使用路径：
 
 1. 桌面应用
    使用 `app.py` 提供图形界面，可搜索、预览、下载 YouTube 内容。
@@ -15,9 +15,9 @@
 4. 工作流示例
    使用 `langgraph_agent/` 演示一个固定的搜索 -> 选择 -> 下载 -> 轮询 -> 汇总工作流。
 
-如果你只是想直接下载视频，优先用桌面应用。  
-如果你想把能力接入大模型 Agent，优先看 MCP 服务和 `agent_app/`。  
-如果你想展示工作流编排，而不是通用聊天 Agent，优先看 `langgraph_agent/`。
+如果只是要直接下载视频，优先用桌面应用。  
+如果需要把能力接入大模型 Agent，优先看 MCP 服务和 `agent_app/`。  
+如果需要展示工作流编排，而不是通用聊天 Agent，优先看 `langgraph_agent/`。
 
 ## 功能概览
 
@@ -174,7 +174,7 @@ python -m agent_tooling.server
 python -m agent_tooling.mcp_server
 ```
 
-### 3. 命令行运行主 Agent
+### 3. 命令行运行 Agent
 
 单轮执行：
 
@@ -220,11 +220,11 @@ python -m langgraph_agent.runner --query "Taylor Swift live" --save-dir ".\downl
 4. 轮询任务状态
 5. 输出最终报告
 
-## 主 Agent 是怎么工作的
+##  Agent 是如何工作
 
-`agent_app/` 是这个项目的主 Agent 实现。
+`agent_app/` 是这个项目的 Agent 实现。
 
-它的基本执行流程是：
+基本执行流程：
 
 1. 读取用户输入
 2. 加载当前会话历史消息
@@ -235,7 +235,7 @@ python -m langgraph_agent.runner --query "Taylor Swift live" --save-dir ".\downl
 7. 把工具结果回填给模型继续推理
 8. 得到最终回复后保存会话记忆
 
-这个主 Agent 的核心是 LangGraph 状态图，不是传统的 `LLMChain`。
+这个 Agent 的核心是 LangGraph 状态图，不是传统的 `LLMChain`。
 
 ## LCEL 和 LangGraph 在这个项目里的位置
 
@@ -281,7 +281,7 @@ python -m langgraph_agent.runner --query "Taylor Swift live" --save-dir ".\downl
 
 也可以在 `agent_app/tools/builtins/` 下新增本地工具，再由工具注册层统一暴露给 Agent。
 
-## 适合展示的项目亮点
+## 亮点
 
 - 在不重写原桌面业务逻辑的前提下，引入 MCP 工具层
 - 在现有工具体系之上接入 LangChain 和 LangGraph
